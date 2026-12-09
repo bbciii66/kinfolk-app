@@ -3,18 +3,213 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="themeColorMeta" name="theme-color" content="#f4efe6" />
   <title>Kinfolk — Minimal People Bubbles</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2318181b'/%3E%3Ccircle cx='12' cy='14' r='4' fill='%23fff'/%3E%3Ccircle cx='21' cy='18' r='3' fill='%23a1a1aa'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('kinfolk_theme_v1') || 'light';
+        document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; }
-    body {
-      background-color: #fafaf9;
-      color: #18181b;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    :root, html[data-theme="light"] {
+      color-scheme: light;
+      --kf-bg: #f4efe6;
+      --kf-surface: #fbf8f2;
+      --kf-surface-translucent: rgba(251, 248, 242, 0.94);
+      --kf-surface-2: #efe8da;
+      --kf-surface-3: #e6ddcc;
+      --kf-surface-4: #dad0bc;
+      --kf-border: #ddd2bf;
+      --kf-border-soft: #e7dfd0;
+      --kf-border-strong: #b8aa94;
+      --kf-text-1: #26211b;
+      --kf-text-2: #383129;
+      --kf-text-3: #4f463b;
+      --kf-text-4: #655a4c;
+      --kf-text-5: #786c5c;
+      --kf-text-muted: #8d806f;
+      --kf-accent: #2c2620;
+      --kf-accent-hover: #423a31;
+      --kf-accent-text: #fbf8f2;
+      --kf-toast-bg: #2c2620;
+      --kf-toast-text: #fbf8f2;
+      --kf-toast-border: transparent;
+      --kf-backdrop: rgba(38, 33, 27, 0.25);
+      --kf-backdrop-strong: rgba(38, 33, 27, 0.42);
+      --kf-biz-bg: #e7eff6;
+      --kf-biz-bg-2: #dbe7f2;
+      --kf-biz-border: #bed2e4;
+      --kf-biz-text: #1f3c56;
+      --kf-biz-text-soft: #2b5478;
+      --kf-biz-link: #245c8a;
+      --kf-pers-bg: #e7f1ea;
+      --kf-pers-bg-70: rgba(231, 241, 234, 0.82);
+      --kf-pers-bg-2: #d8e9dd;
+      --kf-pers-border: #b8d6c0;
+      --kf-pers-text: #1c422c;
+      --kf-pers-text-soft: #26593b;
+      --kf-pers-link: #2b7049;
+      --kf-amber-bg: #f8ecd2;
+      --kf-amber-bg-2: #f3e2be;
+      --kf-amber-border: #e0c58d;
+      --kf-amber-border-strong: #d3b26d;
+      --kf-amber-text: #734b10;
+      --kf-rose-bg: #fae9eb;
+      --kf-rose-bg-2: #f6d9dd;
+      --kf-rose-text: #b8293d;
+      --kf-rose-solid: #d94356;
     }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --kf-bg: #242933;
+      --kf-surface: #2e3440;
+      --kf-surface-translucent: rgba(46, 52, 64, 0.94);
+      --kf-surface-2: #3b4252;
+      --kf-surface-3: #434c5e;
+      --kf-surface-4: #4c566a;
+      --kf-border: #434c5e;
+      --kf-border-soft: #3b4252;
+      --kf-border-strong: #88c0d0;
+      --kf-text-1: #eceff4;
+      --kf-text-2: #e5e9f0;
+      --kf-text-3: #d8dee9;
+      --kf-text-4: #c4cddb;
+      --kf-text-5: #a7b3c6;
+      --kf-text-muted: #8f9bb0;
+      --kf-accent: #88c0d0;
+      --kf-accent-hover: #8fbcbb;
+      --kf-accent-text: #1d232d;
+      --kf-toast-bg: #3b4252;
+      --kf-toast-text: #eceff4;
+      --kf-toast-border: #4c566a;
+      --kf-backdrop: rgba(15, 19, 26, 0.58);
+      --kf-backdrop-strong: rgba(15, 19, 26, 0.72);
+      --kf-biz-bg: #2a3647;
+      --kf-biz-bg-2: #324156;
+      --kf-biz-border: #4d6c90;
+      --kf-biz-text: #d8e7f5;
+      --kf-biz-text-soft: #b2cde8;
+      --kf-biz-link: #88c0d0;
+      --kf-pers-bg: #283933;
+      --kf-pers-bg-70: rgba(40, 57, 51, 0.85);
+      --kf-pers-bg-2: #30463d;
+      --kf-pers-border: #496e5d;
+      --kf-pers-text: #d5ead0;
+      --kf-pers-text-soft: #b3d7aa;
+      --kf-pers-link: #a3be8c;
+      --kf-amber-bg: #3d3527;
+      --kf-amber-bg-2: #483e2d;
+      --kf-amber-border: #76623e;
+      --kf-amber-border-strong: #92794d;
+      --kf-amber-text: #ebcb8b;
+      --kf-rose-bg: #3f292e;
+      --kf-rose-bg-2: #4b3036;
+      --kf-rose-text: #ebb3b8;
+      --kf-rose-solid: #bf616a;
+    }
+
+    body {
+      background-color: var(--kf-bg);
+      color: var(--kf-text-1);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    html[data-theme] body,
+    html[data-theme] .bg-\[\#fafaf9\] { background-color: var(--kf-bg); }
+    html[data-theme] .border-\[\#fafaf9\] { border-color: var(--kf-bg); }
+    html[data-theme] .bg-white { background-color: var(--kf-surface); }
+    html[data-theme] .bg-white\/95 { background-color: var(--kf-surface-translucent); }
+    html[data-theme] .hover\:bg-white:hover { background-color: var(--kf-surface); }
+    html[data-theme] .bg-zinc-50 { background-color: var(--kf-surface-2); }
+    html[data-theme] .bg-zinc-100 { background-color: var(--kf-surface-3); }
+    html[data-theme] .hover\:bg-zinc-100:hover { background-color: var(--kf-surface-2); }
+    html[data-theme] .bg-zinc-200 { background-color: var(--kf-surface-4); }
+    html[data-theme] .hover\:bg-zinc-200:hover { background-color: var(--kf-surface-4); }
+    html[data-theme] .hover\:bg-zinc-300:hover { background-color: var(--kf-border-strong); }
+    html[data-theme] .bg-zinc-300 { background-color: var(--kf-border-strong); }
+
+    html[data-theme] .border-zinc-200,
+    html[data-theme] .border-zinc-200\/80 { border-color: var(--kf-border); }
+    html[data-theme] .border-zinc-100 { border-color: var(--kf-border-soft); }
+    html[data-theme] .hover\:border-zinc-300:hover { border-color: var(--kf-border-strong); }
+    html[data-theme] .focus\:border-zinc-400:focus { border-color: var(--kf-border-strong); }
+
+    html[data-theme] .text-zinc-900 { color: var(--kf-text-1); }
+    html[data-theme] .text-zinc-800 { color: var(--kf-text-2); }
+    html[data-theme] .text-zinc-700 { color: var(--kf-text-3); }
+    html[data-theme] .text-zinc-600 { color: var(--kf-text-4); }
+    html[data-theme] .text-zinc-500 { color: var(--kf-text-5); }
+    html[data-theme] .text-zinc-400,
+    html[data-theme] .placeholder\:text-zinc-400::placeholder { color: var(--kf-text-muted); }
+    html[data-theme] .hover\:text-zinc-900:hover { color: var(--kf-text-1); }
+    html[data-theme] .hover\:text-zinc-800:hover { color: var(--kf-text-2); }
+    html[data-theme] .hover\:text-zinc-700:hover { color: var(--kf-text-3); }
+
+    html[data-theme] .bg-zinc-900 { background-color: var(--kf-accent); }
+    html[data-theme] .bg-zinc-900.text-white { color: var(--kf-accent-text); }
+    html[data-theme] .hover\:bg-zinc-800:hover { background-color: var(--kf-accent-hover); }
+    html[data-theme] .accent-zinc-900 { accent-color: var(--kf-accent); }
+    html[data-theme] .bg-zinc-900\/25 { background-color: var(--kf-backdrop); }
+    html[data-theme] .bg-zinc-900\/40 { background-color: var(--kf-backdrop-strong); }
+    html[data-theme] #toast {
+      background-color: var(--kf-toast-bg);
+      color: var(--kf-toast-text);
+      border: 1px solid var(--kf-toast-border);
+    }
+
+    html[data-theme] .bg-sky-50 { background-color: var(--kf-biz-bg); }
+    html[data-theme] .bg-sky-100 { background-color: var(--kf-biz-bg-2); }
+    html[data-theme] .border-sky-200 { border-color: var(--kf-biz-border); }
+    html[data-theme] .text-sky-900 { color: var(--kf-biz-text); }
+    html[data-theme] .text-sky-800,
+    html[data-theme] .text-sky-700 { color: var(--kf-biz-text-soft); }
+    html[data-theme] .text-sky-600 { color: var(--kf-biz-link); }
+
+    html[data-theme] .bg-emerald-50 { background-color: var(--kf-pers-bg); }
+    html[data-theme] .bg-emerald-50\/70 { background-color: var(--kf-pers-bg-70); }
+    html[data-theme] .bg-emerald-100 { background-color: var(--kf-pers-bg-2); }
+    html[data-theme] .border-emerald-200,
+    html[data-theme] .border-emerald-200\/80 { border-color: var(--kf-pers-border); }
+    html[data-theme] .text-emerald-900 { color: var(--kf-pers-text); }
+    html[data-theme] .text-emerald-800,
+    html[data-theme] .text-emerald-700 { color: var(--kf-pers-text-soft); }
+    html[data-theme] .text-emerald-600 { color: var(--kf-pers-link); }
+
+    html[data-theme] .peer:checked ~ .peer-checked\:bg-emerald-50 { background-color: var(--kf-pers-bg); }
+    html[data-theme] .peer:checked ~ .peer-checked\:text-emerald-900 { color: var(--kf-pers-text); }
+    html[data-theme] .peer:checked ~ .peer-checked\:border-emerald-500 { border-color: var(--kf-pers-link); }
+    html[data-theme] .peer:checked ~ .peer-checked\:bg-sky-50 { background-color: var(--kf-biz-bg); }
+    html[data-theme] .peer:checked ~ .peer-checked\:text-sky-900 { color: var(--kf-biz-text); }
+    html[data-theme] .peer:checked ~ .peer-checked\:border-sky-500 { border-color: var(--kf-biz-link); }
+
+    html[data-theme] .bg-amber-50 { background-color: var(--kf-amber-bg); }
+    html[data-theme] .bg-amber-100 { background-color: var(--kf-amber-bg-2); }
+    html[data-theme] .border-amber-200 { border-color: var(--kf-amber-border); }
+    html[data-theme] .border-amber-300 { border-color: var(--kf-amber-border-strong); }
+    html[data-theme] .text-amber-800,
+    html[data-theme] .text-amber-700,
+    html[data-theme] .text-amber-600 { color: var(--kf-amber-text); }
+
+    html[data-theme] .bg-rose-50,
+    html[data-theme] .hover\:bg-rose-50:hover { background-color: var(--kf-rose-bg); }
+    html[data-theme] .bg-rose-100 { background-color: var(--kf-rose-bg-2); }
+    html[data-theme] .text-rose-700,
+    html[data-theme] .text-rose-600,
+    html[data-theme] .hover\:text-rose-600:hover { color: var(--kf-rose-text); }
+    html[data-theme] .bg-rose-500 { background-color: var(--kf-rose-solid); }
+
     .bubble-card {
-      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, background-color 180ms ease;
     }
     .bubble-card:hover {
       transform: translateY(-3px) scale(1.02);
@@ -87,6 +282,31 @@
           <span id="cloudSyncDot" class="w-2 h-2 rounded-full bg-zinc-300"></span>
           Sync
         </button>
+        <div class="inline-flex items-center p-1 rounded-full bg-zinc-100 border border-zinc-200/80" role="group" aria-label="Theme">
+          <button
+            type="button"
+            data-theme-choice="light"
+            class="theme-btn px-2.5 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1"
+            title="Parchment Light theme"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <span>Light</span>
+          </button>
+          <button
+            type="button"
+            data-theme-choice="dark"
+            class="theme-btn px-2.5 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1"
+            title="Nord Dark theme"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <span>Dark</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -852,6 +1072,14 @@ create policy "kinfolk_rw" on kinfolk_store
           btn.className = active
             ? 'view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-white flex items-center gap-1.5'
             : 'view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5';
+        });
+
+        document.querySelectorAll('.theme-btn').forEach((btn) => {
+          const active = btn.dataset.themeChoice === (document.documentElement.dataset.theme || 'light');
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.className = active
+            ? 'theme-btn px-2.5 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1 bg-white text-zinc-900 shadow-xs'
+            : 'theme-btn px-2.5 py-1 rounded-full text-xs font-medium transition-all flex items-center gap-1 text-zinc-500 hover:text-zinc-900';
         });
 
         const openDue = state.data.people.reduce((acc, p) => {
@@ -1655,6 +1883,26 @@ create policy "kinfolk_rw" on kinfolk_store
           render();
         });
       });
+
+      // --- Theme Selector (Parchment Light / Nord Dark) ---
+      const THEME_KEY = 'kinfolk_theme_v1';
+      function applyTheme(theme, persist = true) {
+        const next = theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        const meta = document.getElementById('themeColorMeta');
+        if (meta) meta.setAttribute('content', next === 'dark' ? '#242933' : '#f4efe6');
+        if (persist) {
+          try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+        }
+        updateControls();
+      }
+
+      document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyTheme(btn.dataset.themeChoice);
+        });
+      });
+      applyTheme(document.documentElement.dataset.theme || 'light', false);
 
       // --- Google Sheets Export ---
       const EXPORT_HEADERS = ['First Name', 'Last Name', 'Life Area', 'Favorite', 'Role', 'Company / Group', 'Phone', 'Email', 'Website', 'Birthday', 'How We Met', 'Open Reminders', 'Notes'];
