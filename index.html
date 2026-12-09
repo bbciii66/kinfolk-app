@@ -1821,6 +1821,14 @@ create policy "kinfolk_rw" on kinfolk_store
         if (status) status.textContent = connected ? 'Connected · Auto-syncing' : 'Not connected yet';
       }
 
+      function authHeaders(key, extra = {}) {
+        const h = { 'apikey': key, ...extra };
+        if (key && key.startsWith('eyJ')) {
+          h['Authorization'] = `Bearer ${key}`;
+        }
+        return h;
+      }
+
       let syncTimer = null;
       window.__cloudPush = function (payload) {
         const cfg = getSyncCfg();
@@ -1829,17 +1837,15 @@ create policy "kinfolk_rw" on kinfolk_store
         syncTimer = setTimeout(async () => {
           try {
             const base = cfg.url.replace(/\/+$/, '');
-            await fetch(`${base}/rest/v1/kinfolk_store`, {
+            const res = await fetch(`${base}/rest/v1/kinfolk_store`, {
               method: 'POST',
-              headers: {
-                'apikey': cfg.key,
-                'Authorization': `Bearer ${cfg.key}`,
+              headers: authHeaders(cfg.key, {
                 'Content-Type': 'application/json',
                 'Prefer': 'resolution=merge-duplicates'
-              },
+              }),
               body: JSON.stringify({ id: cfg.id, data: payload, updated_at: new Date().toISOString() })
             });
-            updateSyncDot(true);
+            if (res.ok) updateSyncDot(true);
           } catch (e) {}
         }, 400);
       };
@@ -1850,10 +1856,7 @@ create policy "kinfolk_rw" on kinfolk_store
         try {
           const base = cfg.url.replace(/\/+$/, '');
           const res = await fetch(`${base}/rest/v1/kinfolk_store?id=eq.${encodeURIComponent(cfg.id)}&select=data`, {
-            headers: {
-              'apikey': cfg.key,
-              'Authorization': `Bearer ${cfg.key}`
-            }
+            headers: authHeaders(cfg.key)
           });
           if (!res.ok) throw new Error('Fetch failed');
           const rows = await res.json();
