@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kinfolk — Minimal People Bubbles</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2318181b'/%3E%3Ccircle cx='12' cy='14' r='4' fill='%23fff'/%3E%3Ccircle cx='21' cy='18' r='3' fill='%23a1a1aa'/%3E%3C/svg%3E" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -144,8 +145,11 @@
       <div class="bg-white/95 backdrop-blur border border-zinc-200 rounded-full p-1.5 pl-4 shadow-lg flex items-center gap-2">
         <input
           id="talkInput"
+          name="kinfolk_talk_input"
           type="text"
           autocomplete="off"
+          readonly
+          onfocus="this.removeAttribute('readonly')"
           placeholder='Say "Add new Jordan Lee 555-234-5678, met at coffee, loves espresso"'
           class="flex-1 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
         />
@@ -358,7 +362,9 @@ create policy "kinfolk_rw" on kinfolk_store
       }
 
       function formatShortDate(iso) {
-        if (!iso) return', year: 'numeric' });
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
       }
 
       function formatMonthDay(iso) {
@@ -553,14 +559,18 @@ create policy "kinfolk_rw" on kinfolk_store
           }
         } catch (e) {}
         const sample = createSampleData();
-        saveData(sample);
+        saveData(sample, true);
         return sample;
       }
 
-      function saveData(obj) {
+      function saveData(obj, skipCloud = false) {
+        const payload = obj || state.data;
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(obj || state.data));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (e) {}
+        if (!skipCloud && typeof window.__cloudPush === 'function') {
+          window.__cloudPush(payload);
+        }
       }
 
       let toastTimer = null;
@@ -1833,7 +1843,7 @@ create policy "kinfolk_rw" on kinfolk_store
 
       window.__cloudPush = async function (payload) {
         const cfg = getSyncCfg();
-        if (!cfg || !cfg.url || !cfg.key || !cfg.id) return;
+        if (!cfg || !cfg.url || !cfg.key || !cfg.id) return false;
         try {
           const base = cfg.url.replace(/\/+$/, '');
           const res = await fetch(`${base}/rest/v1/kinfolk_store`, {
@@ -1846,6 +1856,7 @@ create policy "kinfolk_rw" on kinfolk_store
           });
           if (res.ok) {
             updateSyncDot(true);
+            return true;
           } else {
             const errTxt = await res.text().catch(() => res.status);
             showToast(`Sync push error: ${res.status}`);
@@ -1853,6 +1864,7 @@ create policy "kinfolk_rw" on kinfolk_store
         } catch (e) {
           showToast('Sync push failed (network)');
         }
+        return false;
       };
 
       async function cloudPull(silent = true) {
@@ -1874,7 +1886,7 @@ create policy "kinfolk_rw" on kinfolk_store
             return true;
           } else if (!silent) {
             // No remote row yet; push local data up
-            window.__cloudPush(state.data);
+            await window.__cloudPush(state.data);
             showToast('Uploaded local contacts to cloud');
             return true;
           }
@@ -1917,7 +1929,28 @@ create policy "kinfolk_rw" on kinfolk_store
         syncModal.classList.add('hidden');
       });
 
+      document.getElementById('pushSyncBtn').addEventListener('click', async () => {
+        const url = document.getElementById('syncUrlInput').value.trim();
+        const key = document.getElementById('syncKeyInput').value.trim();
+        const id = document.getElementById('syncIdInput').value.trim();
+        if (!url || !key || !id) {
+          showToast('Fill in URL, Anon Key, and Sync ID');
+          return;
+        }
+        setSyncCfg({ url, key, id });
+        const ok = await window.__cloudPush(state.data);
+        if (ok) showToast(`Pushed ${state.data.people.length} contacts`);
+      });
+
       document.getElementById('pullSyncBtn').addEventListener('click', () => cloudPull(false));
+
+      // Guard against browser password-manager autofill populating talkInput
+      setTimeout(() => {
+        if (document.activeElement !== talkInput && talkInput.value) {
+          talkInput.value = '';
+          parseTextBtn.classList.add('hidden');
+        }
+      }, 150);
 
       updateSyncDot(Boolean(getSyncCfg()?.url));
       cloudPull(true);
