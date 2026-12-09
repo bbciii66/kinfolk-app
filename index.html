@@ -307,6 +307,9 @@
           <button id="saveSyncConfigBtn" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition-colors">
             Connect &amp; Sync Now
           </button>
+          <button id="pushSyncBtn" type="button" class="py-2.5 px-3.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-medium hover:bg-zinc-200 transition-colors">
+            Push
+          </button>
           <button id="pullSyncBtn" type="button" class="py-2.5 px-3.5 rounded-xl bg-zinc-100 text-zinc-800 text-xs font-medium hover:bg-zinc-200 transition-colors">
             Pull
           </button>
@@ -355,9 +358,7 @@ create policy "kinfolk_rw" on kinfolk_store
       }
 
       function formatShortDate(iso) {
-        if (!iso) return '';
-        const [y, m, d] = iso.split('-').map(Number);
-        return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        if (!iso) return', year: 'numeric' });
       }
 
       function formatMonthDay(iso) {
@@ -1917,6 +1918,26 @@ create policy "kinfolk_rw" on kinfolk_store
       });
 
       document.getElementById('pullSyncBtn').addEventListener('click', () => cloudPull(false));
+
+      updateSyncDot(Boolean(getSyncCfg()?.url));
+      cloudPull(true);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
+k', () => cloudPull(false));
+
+      updateSyncDot(Boolean(getSyncCfg()?.url));
+      cloudPull(true);
+
+      render();
+    })();
+  </script>
+</body>
+</html>
+ }, 150);
 
       updateSyncDot(Boolean(getSyncCfg()?.url));
       cloudPull(true);
