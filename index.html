@@ -1829,25 +1829,28 @@ create policy "kinfolk_rw" on kinfolk_store
         return h;
       }
 
-      let syncTimer = null;
-      window.__cloudPush = function (payload) {
+      window.__cloudPush = async function (payload) {
         const cfg = getSyncCfg();
         if (!cfg || !cfg.url || !cfg.key || !cfg.id) return;
-        clearTimeout(syncTimer);
-        syncTimer = setTimeout(async () => {
-          try {
-            const base = cfg.url.replace(/\/+$/, '');
-            const res = await fetch(`${base}/rest/v1/kinfolk_store`, {
-              method: 'POST',
-              headers: authHeaders(cfg.key, {
-                'Content-Type': 'application/json',
-                'Prefer': 'resolution=merge-duplicates'
-              }),
-              body: JSON.stringify({ id: cfg.id, data: payload, updated_at: new Date().toISOString() })
-            });
-            if (res.ok) updateSyncDot(true);
-          } catch (e) {}
-        }, 400);
+        try {
+          const base = cfg.url.replace(/\/+$/, '');
+          const res = await fetch(`${base}/rest/v1/kinfolk_store`, {
+            method: 'POST',
+            headers: authHeaders(cfg.key, {
+              'Content-Type': 'application/json',
+              'Prefer': 'resolution=merge-duplicates'
+            }),
+            body: JSON.stringify({ id: cfg.id, data: payload, updated_at: new Date().toISOString() })
+          });
+          if (res.ok) {
+            updateSyncDot(true);
+          } else {
+            const errTxt = await res.text().catch(() => res.status);
+            showToast(`Sync push error: ${res.status}`);
+          }
+        } catch (e) {
+          showToast('Sync push failed (network)');
+        }
       };
 
       async function cloudPull(silent = true) {
