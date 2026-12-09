@@ -1735,6 +1735,118 @@
         }
       });
 
+      // --- Cloud Sync (Supabase) ---
+      const SYNC_CFG_KEY = 'kinfolk_supabase_cfg_v1';
+      function getSyncCfg() {
+        try {
+          return JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || 'null');
+        } catch (e) { return null; }
+      }
+      function setSyncCfg(cfg) {
+        try {
+          localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(cfg));
+        } catch (e) {}
+      }
+      function updateSyncDot(connected) {
+        const dot = document.getElementById('cloudSyncDot');
+        const status = document.getElementById('syncStatusText');
+        if (dot) dot.className = connected ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-zinc-300';
+        if (status) status.textContent = connected ? 'Connected · Auto-syncing' : 'Not connected yet';
+      }
+
+      let syncTimer = null;
+      window.__cloudPush = function (payload) {
+        const cfg = getSyncCfg();
+        if (!cfg || !cfg.url || !cfg.key || !cfg.id) return;
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(async () => {
+          try {
+            const base = cfg.url.replace(/\/+$/, '');
+            await fetch(`${base}/rest/v1/kinfolk_store`, {
+              method: 'POST',
+              headers: {
+                'apikey': cfg.key,
+                'Authorization': `Bearer ${cfg.key}`,
+                'Content-Type': 'application/json',
+                'Prefer': 'resolution=merge-duplicates'
+              },
+              body: JSON.stringify({ id: cfg.id, data: payload, updated_at: new Date().toISOString() })
+            });
+            updateSyncDot(true);
+          } catch (e) {}
+        }, 400);
+      };
+
+      async function cloudPull(silent = true) {
+        const cfg = getSyncCfg();
+        if (!cfg || !cfg.url || !cfg.key || !cfg.id) return false;
+        try {
+          const base = cfg.url.replace(/\/+$/, '');
+          const res = await fetch(`${base}/rest/v1/kinfolk_store?id=eq.${encodeURIComponent(cfg.id)}&select=data`, {
+            headers: {
+              'apikey': cfg.key,
+              'Authorization': `Bearer ${cfg.key}`
+            }
+          });
+          if (!res.ok) throw new Error('Fetch failed');
+          const rows = await res.json();
+          if (rows && rows[0] && rows[0].data && Array.isArray(rows[0].data.people)) {
+            state.data = rows[0].data;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+            updateSyncDot(true);
+            render();
+            if (!silent) showToast(`Synced ${state.data.people.length} contacts`);
+            return true;
+          } else if (!silent) {
+            // No remote row yet; push local data up
+            window.__cloudPush(state.data);
+            showToast('Uploaded local contacts to cloud');
+            return true;
+          }
+        } catch (e) {
+          if (!silent) showToast('Could not connect to Supabase');
+        }
+        return false;
+      }
+
+      const syncModal = document.getElementById('syncModal');
+      window.__openSyncModal = function () {
+        const cfg = getSyncCfg() || {};
+        document.getElementById('syncUrlInput').value = cfg.url || '';
+        document.getElementById('syncKeyInput').value = cfg.key || '';
+        document.getElementById('syncIdInput').value = cfg.id || '';
+        updateSyncDot(Boolean(cfg.url && cfg.key && cfg.id));
+        syncModal.classList.remove('hidden');
+      };
+
+      document.getElementById('closeSyncModal').addEventListener('click', () => syncModal.classList.add('hidden'));
+      syncModal.addEventListener('click', (e) => { if (e.target === syncModal) syncModal.classList.add('hidden'); });
+
+      document.getElementById('copySqlBtn').addEventListener('click', () => {
+        const sql = document.getElementById('supabaseSqlCode').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(sql).then(() => showToast('SQL copied'));
+        }
+      });
+
+      document.getElementById('saveSyncConfigBtn').addEventListener('click', async () => {
+        const url = document.getElementById('syncUrlInput').value.trim();
+        const key = document.getElementById('syncKeyInput').value.trim();
+        const id = document.getElementById('syncIdInput').value.trim();
+        if (!url || !key || !id) {
+          showToast('Fill in URL, Anon Key, and Sync ID');
+          return;
+        }
+        setSyncCfg({ url, key, id });
+        await cloudPull(false);
+        syncModal.classList.add('hidden');
+      });
+
+      document.getElementById('pullSyncBtn').addEventListener('click', () => cloudPull(false));
+
+      updateSyncDot(Boolean(getSyncCfg()?.url));
+      cloudPull(true);
+
       render();
     })();
   </script>
