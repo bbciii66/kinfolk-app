@@ -76,6 +76,16 @@
           </svg>
           Sheets
         </button>
+        <button
+          id="cloudSyncBtn"
+          type="button"
+          onclick="window.__openSyncModal && window.__openSyncModal()"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900"
+          title="Cloud Sync across devices"
+        >
+          <span id="cloudSyncDot" class="w-2 h-2 rounded-full bg-zinc-300"></span>
+          Sync
+        </button>
       </div>
     </header>
 
