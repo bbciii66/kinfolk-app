@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kinfolk — Minimal People Bubbles</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #fafaf9;
+      color: #18181b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    .bubble-card {
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+    }
+    .bubble-card:hover {
+      transform: translateY(-3px) scale(1.02);
+    }
+    .bubble-card:active {
+      transform: scale(0.98);
+    }
+    .fade-in {
+      animation: fadeIn 180ms ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .mic-listening {
+      animation: pulseRing 1.4s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#fafaf9] text-zinc-900 antialiased m-0 p-0">
+  <div class="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-28">
+    <!-- Minimal Bright Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight text-zinc-900">Kinfolk</h1>
+        <p class="text-xs text-zinc-500">Tap a bubble for details, or just talk to add someone</p>
+      </div>
+
+      <!-- Segmented Life Filter + Favorites Toggle -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex items-center p-1 rounded-full bg-zinc-100 border border-zinc-200/80">
+          <button type="button" data-space="all" class="space-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all">All</button>
+          <button type="button" data-space="personal" class="space-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all">Personal</button>
+          <button type="button" data-space="business" class="space-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all">Business</button>
+        </div>
+        <button
+          id="favFilterBtn"
+          type="button"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1 bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900"
+          title="Show favorites only"
+        >
+          <span id="favFilterStar">☆</span> Favorites
+        </button>
+        <button
+          id="exportSheetsBtn"
+          type="button"
+          onclick="window.__openSheetsModal && window.__openSheetsModal()"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900"
+          title="Export list to Google Sheets"
+        >
+          <svg class="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+          Sheets
+        </button>
+      </div>
+    </header>
+
+    <!-- Minimal Search + View Pills -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-8">
+      <div class="relative flex-1 min-w-[200px] max-w-xs">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search people or notes..."
+          class="w-full pl-9 pr-3 py-2 text-sm rounded-full bg-white border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-400 shadow-xs"
+        />
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" data-view="bubbles" class="view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all">
+          People
+        </button>
+        <button type="button" data-view="reminders" class="view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5">
+          Reminders
+          <span id="badge-reminders" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 tabular-nums"></span>
+        </button>
+        <button type="button" data-view="birthdays" class="view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1.5">
+          Birthdays
+          <span id="badge-birthdays" class="hidden px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-700 tabular-nums"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Canvas -->
+    <main id="mainContent"></main>
+  </div>
+
+  <!-- Floating Talk-to-App Bar -->
+  <div class="fixed bottom-4 inset-x-0 z-30 px-4 pointer-events-none">
+    <div class="max-w-xl mx-auto pointer-events-auto">
+      <!-- Parsed Preview Card (appears when voice/text is parsed) -->
+      <div id="voicePreview" class="hidden mb-2.5 bg-white border border-zinc-200 rounded-2xl p-4 shadow-lg fade-in">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Extracted Details</span>
+          <button type="button" id="cancelVoicePreview" class="text-xs text-zinc-400 hover:text-zinc-700">Dismiss</button>
+        </div>
+        <div id="voicePreviewBody" class="space-y-1.5 text-sm text-zinc-800"></div>
+        <div class="flex items-center justify-end gap-2 mt-3 pt-2.5 border-t border-zinc-100">
+          <button type="button" id="confirmVoiceSave" class="px-4 py-1.5 rounded-full bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors">
+            Save to Kinfolk
+          </button>
+        </div>
+      </div>
+
+      <!-- Talk Input Pill -->
+      <div class="bg-white/95 backdrop-blur border border-zinc-200 rounded-full p-1.5 pl-4 shadow-lg flex items-center gap-2">
+        <input
+          id="talkInput"
+          type="text"
+          placeholder='Say "Add new Jordan Lee 555-234-5678, met at coffee, loves espresso"'
+          class="flex-1 bg-transparent text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none min-w-0"
+        />
+        <button
+          id="parseTextBtn"
+          type="button"
+          class="hidden px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-800 text-xs font-medium hover:bg-zinc-200 transition-colors shrink-0"
+        >
+          Extract
+        </button>
+        <button
+          id="micBtn"
+          type="button"
+          title="Talk to Kinfolk"
+          class="w-10 h-10 rounded-full bg-zinc-900 text-white flex items-center justify-center hover:bg-zinc-800 transition-all shrink-0"
+        >
+          <svg id="micIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="23"></line>
+            <line x1="8" y1="23" x2="16" y2="23"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Person Detail Modal (opens when clicking a bubble) -->
+  <div id="detailModal" class="hidden fixed inset-0 z-40 bg-zinc-900/25 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="detailCard" class="bg-white w-full sm:max-w-lg sm:rounded-3xl rounded-t-3xl max-h-[88vh] overflow-y-auto shadow-2xl border border-zinc-200/80 fade-in"></div>
+  </div>
+
+  <!-- Export to Google Sheets Modal -->
+  <div id="sheetsModal" class="hidden fixed inset-0 z-50 bg-zinc-900/25 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl max-h-[88vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-zinc-200/80 fade-in space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-900">Export to Google Sheets</h2>
+          <p id="sheetsExportSummary" class="text-xs text-zinc-500 mt-0.5"></p>
+        </div>
+        <button id="closeSheetsModal" type="button" class="p-1.5 rounded-full text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Direct Sync (No Paste) -->
+      <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-emerald-900">Direct Sync (No Manual Paste)</span>
+          <a href="https://docs.google.com/spreadsheets/d/1_QfPEEOcJI8hKI933mnRcLAMTHKidXocpI_OPgLjqAc/edit" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-emerald-700 hover:underline">Open Sheet ↗</a>
+        </div>
+        <input
+          id="sheetsWebhookInput"
+          type="url"
+          placeholder="Paste Apps Script Web App URL (1-time setup)..."
+          class="w-full px-3 py-2 text-xs rounded-xl bg-white border border-emerald-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-500"
+        />
+        <button id="directSyncSheetsBtn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition-colors">
+          Sync to Google Sheet
+        </button>
+        <details class="text-xs text-zinc-600">
+          <summary class="cursor-pointer font-medium text-emerald-800 hover:underline">1-time setup (takes 30 seconds)</summary>
+          <ol class="list-decimal list-inside space-y-1 mt-2 text-[11px] text-zinc-600">
+            <li>Open your <a href="https://docs.google.com/spreadsheets/d/1_QfPEEOcJI8hKI933mnRcLAMTHKidXocpI_OPgLjqAc/edit" target="_blank" rel="noopener noreferrer" class="text-emerald-700 underline">Kinfolk Contacts</a> sheet.</li>
+            <li>Go to <strong>Extensions → Apps Script</strong>, replace the code with the snippet below, and click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>).</li>
+            <li>Copy the Web App URL and paste it above.</li>
+          </ol>
+          <div class="mt-2 relative">
+            <pre id="appsScriptCode" class="p-2.5 rounded-xl bg-white border border-zinc-200 text-[10px] overflow-x-auto text-zinc-800 leading-relaxed">function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  sheet.clearContents();
+  var all = [data.headers].concat(data.rows);
+  sheet.getRange(1, 1, all.length, data.headers.length).setValues(all);
+  return ContentService.createTextOutput("OK");
+}</pre>
+            <button id="copyScriptBtn" type="button" class="mt-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 text-white text-[11px] font-medium hover:bg-zinc-800">Copy Script</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Quick Alternatives -->
+      <div class="space-y-2">
+        <a id="copyOpenSheetsBtn" href="https://docs.google.com/spreadsheets/d/1_QfPEEOcJI8hKI933mnRcLAMTHKidXocpI_OPgLjqAc/edit" target="_blank" rel="noopener noreferrer" class="block w-full p-3 rounded-2xl bg-zinc-50 border border-zinc-200 text-zinc-900 text-left hover:bg-zinc-100 transition-colors">
+          <div class="text-xs font-semibold">Copy &amp; Open Google Sheet</div>
+          <div class="text-[11px] text-zinc-500 mt-0.5">Copies rows to clipboard and opens your sheet</div>
+        </a>
+
+        <button id="downloadCsvBtn" type="button" class="w-full p-3 rounded-2xl bg-zinc-50 border border-zinc-200 text-zinc-900 text-left hover:bg-zinc-100 transition-colors">
+          <div class="text-xs font-semibold">Download CSV File (.csv)</div>
+          <div class="text-[11px] text-zinc-500 mt-0.5">Save spreadsheet file to import into Google Sheets</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Crop & Zoom Modal -->
+  <div id="photoCropModal" class="hidden fixed inset-0 z-50 bg-zinc-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm sm:rounded-3xl rounded-t-3xl p-5 sm:p-6 shadow-2xl border border-zinc-200/80 fade-in space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold text-zinc-900">Adjust Photo</h2>
+          <p class="text-xs text-zinc-500">Drag to center face, use slider to zoom</p>
+        </div>
+        <button id="cancelCropBtn" type="button" class="p-1.5 rounded-full text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="flex justify-center">
+        <div id="cropViewport" class="relative w-56 h-56 rounded-full overflow-hidden border-2 border-zinc-200 bg-zinc-100 touch-none cursor-grab active:cursor-grabbing select-none">
+          <canvas id="cropCanvas" width="256" height="256" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs text-zinc-500">
+          <span>Zoom</span>
+          <span id="cropZoomLabel" class="tabular-nums font-medium text-zinc-800">1.0x</span>
+        </div>
+        <input id="cropZoomSlider" type="range" min="1" max="3" step="0.05" value="1" class="w-full accent-zinc-900 cursor-pointer" />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
+        <button id="cancelCropBtn2" type="button" class="px-4 py-2 rounded-full bg-zinc-100 text-zinc-700 text-xs font-medium hover:bg-zinc-200">Cancel</button>
+        <button id="saveCropBtn" type="button" class="px-5 py-2 rounded-full bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800">Save Photo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-4 right-4 z-50 px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-medium shadow-lg fade-in"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'kinfolk_minimal_v2';
+
+      // --- Date Helpers ---
+      function toISODate(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function todayISO() {
+        return toISODate(new Date());
+      }
+
+      function addDaysISO(baseISO, days) {
+        const [y, m, d] = baseISO.split('-').map(Number);
+        return toISODate(new Date(y, m - 1, d + days));
+      }
+
+      function formatShortDate(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      function formatMonthDay(iso) {
+        if (!iso) return '';
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+
+      function getBirthdayInfo(birthdayISO) {
+        if (!birthdayISO) return null;
+        const parts = birthdayISO.split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        const [birthYear, month, day] = parts;
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        let next = new Date(today.getFullYear(), month - 1, day);
+        if (next < today) next = new Date(today.getFullYear() + 1, month - 1, day);
+        const diffDays = Math.round((next - today) / 86400000);
+        const turningAge = birthYear > 1900 ? next.getFullYear() - birthYear : null;
+        return {
+          daysUntil: diffDays,
+          nextDateISO: toISODate(next),
+          label: formatMonthDay(birthdayISO),
+          turningAge,
+          countdownText: diffDays === 0 ? 'Today!' : diffDays === 1 ? 'Tomorrow' : `In ${diffDays}d`,
+          isSoon: diffDays <= 30,
+          isToday: diffDays === 0
+        };
+      }
+
+      function getDueStatus(dueISO) {
+        const t = todayISO();
+        if (dueISO < t) return 'overdue';
+        if (dueISO === t) return 'today';
+        return 'upcoming';
+      }
+
+      function formatRelativeDue(dueISO) {
+        const t = todayISO();
+        const [ty, tm, td] = t.split('-').map(Number);
+        const [dy, dm, dd] = dueISO.split('-').map(Number);
+        const diff = Math.round((new Date(dy, dm - 1, dd) - new Date(ty, tm - 1, td)) / 86400000);
+        if (diff === 0) return 'Today';
+        if (diff === 1) return 'Tomorrow';
+        if (diff === -1) return 'Yesterday';
+        if (diff < -1) return `${Math.abs(diff)}d overdue`;
+        if (diff <= 14) return `In ${diff}d`;
+        return formatShortDate(dueISO);
+      }
+
+      function uid() {
+        return 'id_' + Math.random().toString(36).slice(2, 10);
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getInitials(name) {
+        const parts = (name || '?').trim().split(/\s+/);
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      }
+
+      // --- Sample Data ---
+      function createSampleData() {
+        const t = todayISO();
+        const b1 = addDaysISO(t, 4).replace(/^\d{4}/, '1992');
+        const b2 = addDaysISO(t, 16).replace(/^\d{4}/, '1987');
+        const b3 = addDaysISO(t, 60).replace(/^\d{4}/, '1995');
+
+        return {
+          people: [
+            {
+              id: 'p_maya',
+              name: 'Maya Lin',
+              category: 'personal',
+              favorite: true,
+              role: 'Close Friend',
+              org: 'Trail Runners',
+              metAt: 'Green Lake meetup',
+              phone: '206-555-0142',
+              email: 'maya.lin@example.com',
+              website: '',
+              birthday: b1,
+              notes: [
+                { id: 'n1', text: 'Loves oat milk cortados and pistachio croissants. Planning a spring trip to Kyoto.', createdAt: addDaysISO(t, -4) }
+              ],
+              reminders: [
+                { id: 'r1', text: 'Send birthday wish & coffee beans', dueDate: addDaysISO(t, 4), done: false }
+              ]
+            },
+            {
+              id: 'p_david',
+              name: 'David Okafor',
+              category: 'business',
+              favorite: true,
+              role: 'VP of Product',
+              org: 'Northstar',
+              metAt: 'Founders Dinner',
+              phone: '512-555-0198',
+              email: 'david@northstar.example.com',
+              website: 'northstar.example.com',
+              birthday: b2,
+              notes: [
+                { id: 'n2', text: 'Evaluating analytics vendors for Q2. Prefers short async memos.', createdAt: addDaysISO(t, -2) }
+              ],
+              reminders: [
+                { id: 'r2', text: 'Send updated pricing proposal', dueDate: addDaysISO(t, -1), done: false }
+              ]
+            },
+            {
+              id: 'p_elena',
+              name: 'Elena Rostova',
+              category: 'business',
+              favorite: false,
+              role: 'Design Partner',
+              org: 'Studio Meridian',
+              metAt: 'Intro from Alex',
+              phone: '',
+              email: 'elena@meridian.example.com',
+              website: 'meridian.example.com',
+              birthday: b3,
+              notes: [
+                { id: 'n3', text: 'Offered to review our mobile onboarding flow.', createdAt: addDaysISO(t, -7) }
+              ],
+              reminders: [
+                { id: 'r3', text: 'Share prototype link', dueDate: t, done: false }
+              ]
+            },
+            {
+              id: 'p_sam',
+              name: 'Sam Patel',
+              category: 'personal',
+              favorite: false,
+              role: 'Neighbor',
+              org: 'Maple St',
+              metAt: 'Block potluck',
+              phone: '206-555-0174',
+              email: '',
+              website: '',
+              birthday: '',
+              notes: [
+                { id: 'n4', text: 'Bakes great sourdough and lent us his ladder.', createdAt: addDaysISO(t, -12) }
+              ],
+              reminders: []
+            },
+            {
+              id: 'p_claire',
+              name: 'Claire Vance',
+              category: 'business',
+              favorite: false,
+              role: 'Angel Investor',
+              org: 'Harbor Ventures',
+              metAt: 'Demo Day',
+              phone: '',
+              email: 'claire@harbor.example.com',
+              website: 'harbor.example.com',
+              birthday: '',
+              notes: [
+                { id: 'n5', text: 'Focused on consumer productivity tools.', createdAt: addDaysISO(t, -9) }
+              ],
+              reminders: []
+            }
+          ]
+        };
+      }
+
+      // --- State ---
+      let state = {
+        data: loadData(),
+        space: 'all',
+        favoritesOnly: false,
+        view: 'bubbles',
+        search: '',
+        openPersonId: null,
+        isEditingPerson: false,
+        pendingVoiceAction: null
+      };
+
+      function loadData() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.people)) return parsed;
+          }
+        } catch (e) {}
+        const sample = createSampleData();
+        saveData(sample);
+        return sample;
+      }
+
+      function saveData(obj) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(obj || state.data));
+        } catch (e) {}
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      // --- Natural Language Voice / Text Parser ---
+      const MONTHS = {
+        january: 1, jan: 1, february: 2, feb: 2, march: 3, mar: 3,
+        april: 4, apr: 4, may: 5, june: 6, jun: 6, july: 7, jul: 7,
+        august: 8, aug: 8, september: 9, sep: 9, sept: 9,
+        october: 10, oct: 10, november: 11, nov: 11, december: 12, dec: 12
+      };
+
+      function titleCase(str) {
+        return str.replace(/\b\w/g, (c) => c.toUpperCase());
+      }
+
+      function parseSpokenText(rawText) {
+        const text = rawText.trim();
+        const lower = text.toLowerCase();
+
+        // Check for explicit "add new [contact/person] ..." command
+        const addNewMatch = text.match(/^(?:please\s+)?add\s+new(?:\s+(?:contact|person))?\b[:\s,]*(.*)$/i);
+        const isAddNew = Boolean(addNewMatch);
+        const bodyText = isAddNew ? addNewMatch[1].trim() : text;
+
+        // 1. Extract Phone Number
+        let phone = '';
+        let textWithoutPhone = bodyText;
+        const phoneMatch = bodyText.match(/(?:(?:phone|number|cell|mobile|tel)\s*(?:is|:)?\s*)?((?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})\b/i);
+        if (phoneMatch) {
+          phone = phoneMatch[1].trim();
+          textWithoutPhone = bodyText.replace(phoneMatch[0], ' ').replace(/\s{2,}/g, ' ').trim();
+        }
+
+        // 2. Try to match an existing person by name (unless explicitly "add new")
+        let matchedPerson = null;
+        if (!isAddNew) {
+          for (const p of state.data.people) {
+            const full = p.name.toLowerCase();
+            const first = full.split(' ')[0];
+            if (lower.includes(full) || (first.length > 2 && new RegExp(`\\b${first}\\b`, 'i').test(text))) {
+              matchedPerson = p;
+              break;
+            }
+          }
+        }
+
+        // 3. Extract Name
+        let extractedName = matchedPerson ? matchedPerson.name : '';
+        if (!extractedName) {
+          const stopWords = 'personal|business|work|friend|brother|sister|mom|dad|family|colleague|client|boss|neighbor|partner|wife|husband|phone|number|cell|mobile|met|at|in|from|works|working|who|birthday|born|note|notes|remind|need|i|he|she|they|and|is|with|lives|likes|loves';
+          if (isAddNew) {
+            const afterAddNew = textWithoutPhone.match(new RegExp(`^(?:named?|called)?\\s*([a-zA-Z][a-zA-Z'-]+(?:\\s+[a-zA-Z][a-zA-Z'-]+){0,2}?)(?=\\s*(?:,|\\.|;|\\d|\\b(?:${stopWords})\\b|$))`, 'i'));
+            if (afterAddNew && afterAddNew[1]) {
+              extractedName = titleCase(afterAddNew[1].trim());
+            } else {
+              // Fallback: grab first 1-2 capitalized words, or first 2 words
+              const capFallback = textWithoutPhone.match(/\b([A-Z][a-zA-Z'-]+(?:\s+[A-Z][a-zA-Z'-]+)?)/);
+              if (capFallback) {
+                extractedName = capFallback[1].trim();
+              } else {
+                const words = textWithoutPhone.replace(/^(?:named?|called)\s+/i, '').split(/\s+/).filter(Boolean);
+                if (words.length > 0) extractedName = titleCase(words.slice(0, Math.min(2, words.length)).join(' '));
+              }
+            }
+          } else {
+            const namePatterns = [
+              /(?:met|added?|note for|about|remind me to (?:call|email|text|follow up with|message)|for)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/,
+              /^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b/
+            ];
+            for (const pat of namePatterns) {
+              const m = textWithoutPhone.match(pat);
+              if (m && m[1]) {
+                const candidate = m[1].trim();
+                if (!['Remind', 'Add', 'Note', 'Personal', 'Business', 'Today', 'Tomorrow'].includes(candidate)) {
+                  extractedName = candidate;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        // 4. Detect Personal vs Business
+        let category = matchedPerson ? matchedPerson.category : (state.space === 'business' ? 'business' : 'personal');
+        if (/\b(work|works at|client|company|business|colleague|investor|founder|ceo|vp|manager|designer|engineer|conference|office|deal)\b/i.test(text)) {
+          category = 'business';
+        } else if (/\b(friend|neighbor|family|personal|brother|sister|mom|dad|gym|running|dinner|party)\b/i.test(text)) {
+          category = 'personal';
+        }
+
+        // 5. Extract Birthday (take the last match in case the speaker corrects themselves, e.g. "Sep 19 sorry Sep 10, 1972")
+        let birthday = '';
+        const bdayRegex = /(?:(?:birthday|born)\s*(?:is|on|:)?\s*|(?:sorry|actually|mean)\s+)(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?/gi;
+        let bdayMatch;
+        while ((bdayMatch = bdayRegex.exec(text)) !== null) {
+          const mNum = MONTHS[bdayMatch[1].toLowerCase()];
+          const dNum = parseInt(bdayMatch[2], 10);
+          const yNum = bdayMatch[3] ? parseInt(bdayMatch[3], 10) : 1990;
+          birthday = `${yNum}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+        }
+
+        // 6. Extract Company / Role / Where Met
+        let org = '';
+        let role = '';
+        let metAt = '';
+        const worksAt = bodyText.match(/works?\s+at\s+([A-Z][A-Za-z0-9&\s]{1,25}?)(?=,|\.|and|birthday|remind|as\b|$)/i);
+        if (worksAt) org = worksAt[1].trim();
+
+        const asRole = bodyText.match(/\bas\s+(?:a|an)?\s*([A-Za-z\s]{2,25}?)(?=,|\.|at|birthday|remind|$)/i);
+        if (asRole) role = asRole[1].trim();
+
+        const metMatch = bodyText.match(/\bmet\s+(?:[A-Z][a-z]+\s+)?(?:at|in)\s+([^,.]+)/i);
+        if (metMatch) metAt = metMatch[1].trim();
+
+        // 7. Extract Reminder & Due Date ("remind me to ...", "need to ...", "don't forget to ...")
+        let reminderText = '';
+        let reminderDate = '';
+        const remMatch = bodyText.match(/(?:remind\s+me\s+(?:to\s+)?|(?:i\s+)?need\s+to\s+|don't\s+forget\s+to\s+)([^,.]+)/i);
+        if (remMatch) {
+          reminderText = remMatch[1].trim();
+          const t = todayISO();
+          if (/\btomorrow\b/i.test(bodyText)) reminderDate = addDaysISO(t, 1);
+          else if (/\btoday\b/i.test(bodyText)) reminderDate = t;
+          else if (/\bnext week\b/i.test(bodyText)) reminderDate = addDaysISO(t, 7);
+          else {
+            const inDays = bodyText.match(/\bin\s+(\d+)\s+days?\b/i);
+            reminderDate = inDays ? addDaysISO(t, parseInt(inDays[1], 10)) : addDaysISO(t, 3);
+          }
+          reminderText = reminderText.replace(/\b(tomorrow|today|next week|in \d+ days?)\b/gi, '').trim();
+        }
+
+        // 8. Build clean Note text
+        let noteText = textWithoutPhone;
+        if (isAddNew && extractedName) {
+          noteText = noteText.replace(new RegExp(`^(?:named?|called)?\\s*${extractedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[,\\s.:;-]*`, 'i'), '').trim();
+        }
+        noteText = noteText.replace(/^(?:notes?\s*(?:are|is|:)?\s*)/i, '').trim();
+
+        return {
+          raw: text,
+          isAddNew,
+          matchedPersonId: matchedPerson ? matchedPerson.id : null,
+          name: extractedName || 'New Contact',
+          phone,
+          category,
+          role,
+          org,
+          metAt,
+          birthday,
+          reminderText,
+          reminderDate,
+          noteText
+        };
+      }
+
+      function showVoicePreview(parsed) {
+        state.pendingVoiceAction = parsed;
+        const box = document.getElementById('voicePreview');
+        const body = document.getElementById('voicePreviewBody');
+        const isUpdate = Boolean(parsed.matchedPersonId);
+
+        const chips = [];
+        if (parsed.phone) chips.push(`<span class="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-800 text-xs font-medium">📞 ${escapeHTML(parsed.phone)}</span>`);
+        if (parsed.birthday) chips.push(`<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">🎂 ${escapeHTML(formatMonthDay(parsed.birthday))}</span>`);
+        if (parsed.org) chips.push(`<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 text-xs font-medium">${escapeHTML(parsed.org)}</span>`);
+        if (parsed.metAt) chips.push(`<span class="px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 text-xs">Met: ${escapeHTML(parsed.metAt)}</span>`);
+        if (parsed.reminderText) chips.push(`<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-xs font-medium">⏰ ${escapeHTML(parsed.reminderText)} (${escapeHTML(formatRelativeDue(parsed.reminderDate))})</span>`);
+
+        body.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-semibold text-zinc-900">
+              ${isUpdate ? `Update ${escapeHTML(parsed.name)}` : `New Contact: ${escapeHTML(parsed.name)}`}
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium ${parsed.category === 'business' ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">
+              ${parsed.category === 'business' ? 'Business' : 'Personal'}
+            </span>
+          </div>
+          ${chips.length ? `<div class="flex flex-wrap gap-1.5 pt-1">${chips.join('')}</div>` : ''}
+          ${parsed.noteText ? `<p class="text-xs text-zinc-500 pt-1">Note: "${escapeHTML(parsed.noteText)}"</p>` : ''}
+        `;
+        box.classList.remove('hidden');
+      }
+
+      function applyVoiceAction() {
+        const p = state.pendingVoiceAction;
+        if (!p) return;
+
+        let target = p.matchedPersonId ? state.data.people.find((x) => x.id === p.matchedPersonId) : null;
+        if (!target) {
+          target = {
+            id: uid(),
+            name: p.name,
+            phone: p.phone || '',
+            category: p.category,
+            role: p.role,
+            org: p.org,
+            metAt: p.metAt,
+            birthday: p.birthday,
+            notes: [],
+            reminders: []
+          };
+          state.data.people.unshift(target);
+        } else {
+          if (p.phone && !target.phone) target.phone = p.phone;
+          if (p.birthday && !target.birthday) target.birthday = p.birthday;
+          if (p.org && !target.org) target.org = p.org;
+          if (p.role && !target.role) target.role = p.role;
+          if (p.metAt && !target.metAt) target.metAt = p.metAt;
+        }
+
+        if (p.noteText) {
+          target.notes = target.notes || [];
+          target.notes.unshift({ id: uid(), text: p.noteText, createdAt: todayISO() });
+        }
+        if (p.reminderText) {
+          target.reminders = target.reminders || [];
+          target.reminders.push({ id: uid(), text: p.reminderText, dueDate: p.reminderDate || addDaysISO(todayISO(), 3), done: false });
+        }
+
+        // Ensure the new/updated bubble is visible
+        state.view = 'bubbles';
+        if (state.space !== 'all' && state.space !== target.category) {
+          state.space = 'all';
+        }
+
+        saveData();
+        state.pendingVoiceAction = null;
+        document.getElementById('voicePreview').classList.add('hidden');
+        document.getElementById('talkInput').value = '';
+        document.getElementById('parseTextBtn').classList.add('hidden');
+        showToast(`Saved ${target.name}`);
+        render();
+      }
+
+      // --- Filtering ---
+      function getFilteredPeople() {
+        const q = state.search.trim().toLowerCase();
+        return state.data.people.filter((p) => {
+          if (state.space !== 'all' && p.category !== state.space) return false;
+          if (state.favoritesOnly && !p.favorite) return false;
+          if (!q) return true;
+          const haystack = [
+            p.name, p.role, p.org, p.metAt,
+            ...(p.notes || []).map((n) => n.text),
+            ...(p.reminders || []).map((r) => r.text)
+          ].join(' ').toLowerCase();
+          return haystack.includes(q);
+        });
+      }
+
+      // --- Header Updates ---
+      function updateControls() {
+        document.querySelectorAll('.space-btn').forEach((btn) => {
+          const active = btn.dataset.space === state.space;
+          btn.className = active
+            ? 'space-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all bg-white text-zinc-900 shadow-xs'
+            : 'space-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all text-zinc-500 hover:text-zinc-900';
+        });
+
+        const favBtn = document.getElementById('favFilterBtn');
+        const favStar = document.getElementById('favFilterStar');
+        if (favBtn && favStar) {
+          favBtn.className = state.favoritesOnly
+            ? 'px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1 bg-amber-50 border-amber-300 text-amber-800 shadow-xs'
+            : 'px-3 py-1.5 rounded-full text-xs font-medium border transition-all flex items-center gap-1 bg-white border-zinc-200 text-zinc-600 hover:text-zinc-900';
+          favStar.textContent = state.favoritesOnly ? '★' : '☆';
+        }
+
+        document.querySelectorAll('.view-btn').forEach((btn) => {
+          const active = btn.dataset.view === state.view;
+          btn.className = active
+            ? 'view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-zinc-900 text-white flex items-center gap-1.5'
+            : 'view-btn px-3.5 py-1.5 rounded-full text-xs font-medium transition-all bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5';
+        });
+
+        const openDue = state.data.people.reduce((acc, p) => {
+          if (state.space !== 'all' && p.category !== state.space) return acc;
+          if (state.favoritesOnly && !p.favorite) return acc;
+          return acc + (p.reminders || []).filter((r) => !r.done && getDueStatus(r.dueDate) !== 'upcoming').length;
+        }, 0);
+        const remBadge = document.getElementById('badge-reminders');
+        if (openDue > 0) {
+          remBadge.textContent = openDue;
+          remBadge.classList.remove('hidden');
+        } else {
+          remBadge.classList.add('hidden');
+        }
+
+        const soonBdays = state.data.people.filter((p) => {
+          if (state.space !== 'all' && p.category !== state.space) return false;
+          if (state.favoritesOnly && !p.favorite) return false;
+          const info = getBirthdayInfo(p.birthday);
+          return info && info.isSoon;
+        }).length;
+        const bdayBadge = document.getElementById('badge-birthdays');
+        if (soonBdays > 0) {
+          bdayBadge.textContent = soonBdays;
+          bdayBadge.classList.remove('hidden');
+        } else {
+          bdayBadge.classList.add('hidden');
+        }
+      }
+
+      // --- View: People Bubbles ---
+      function renderBubblesView() {
+        const people = getFilteredPeople();
+        if (people.length === 0) {
+          return `
+            <div class="text-center py-16 fade-in space-y-3">
+              <p class="text-sm font-medium text-zinc-700">${state.favoritesOnly ? 'No favorites yet' : 'No people here yet'}</p>
+              <p class="text-xs text-zinc-400">${state.favoritesOnly ? 'Open any person’s bubble and tap the ☆ star to add them to Favorites.' : 'Tap the microphone below and say something like "Add new Jordan Lee 555-234-5678"'}</p>
+              ${!state.favoritesOnly && !state.search ? `<button type="button" onclick="window.__loadSamples()" class="px-4 py-2 rounded-full bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800">Load Sample People</button>` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-5 sm:gap-6 fade-in">
+            ${people.map((p) => {
+              const isBiz = p.category === 'business';
+              const bday = getBirthdayInfo(p.birthday);
+              const openRems = (p.reminders || []).filter((r) => !r.done);
+              const hasOverdue = openRems.some((r) => getDueStatus(r.dueDate) === 'overdue');
+
+              const bubbleBg = isBiz
+                ? 'bg-sky-50 border-sky-200 text-sky-900'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900';
+
+              const sub = p.org || p.role || p.metAt || (isBiz ? 'Business' : 'Personal');
+
+              return `
+                <button
+                  type="button"
+                  onclick="window.__openPerson('${p.id}')"
+                  class="bubble-card group flex flex-col items-center text-center p-3 rounded-3xl hover:bg-white hover:shadow-md focus:outline-none"
+                >
+                  <div class="relative mb-2.5">
+                    ${p.photo ? `
+                      <img src="${p.photo}" alt="${escapeHTML(p.name)}" class="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover border-2 ${isBiz ? 'border-sky-200' : 'border-emerald-200'} shadow-xs" />
+                    ` : `
+                      <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 ${bubbleBg} flex items-center justify-center text-xl sm:text-2xl font-semibold shadow-xs">
+                        ${escapeHTML(getInitials(p.name))}
+                      </div>
+                    `}
+                    ${p.favorite ? `
+                      <span title="Favorite" class="absolute -top-1 -left-1 w-6 h-6 rounded-full bg-amber-100 border border-amber-200 text-amber-600 text-xs flex items-center justify-center shadow-xs">★</span>
+                    ` : ''}
+                    ${bday && bday.isSoon ? `
+                      <span title="Birthday ${escapeHTML(bday.countdownText)}" class="absolute -top-1 -right-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-semibold shadow-xs">
+                        🎂 ${escapeHTML(bday.countdownText)}
+                      </span>
+                    ` : ''}
+                    ${openRems.length > 0 ? `
+                      <span title="${openRems.length} reminder(s)" class="absolute -bottom-1 right-1 w-6 h-6 rounded-full ${hasOverdue ? 'bg-rose-500 text-white' : 'bg-zinc-900 text-white'} text-[11px] font-semibold flex items-center justify-center shadow-xs border-2 border-[#fafaf9]">
+                        ${openRems.length}
+                      </span>
+                    ` : ''}
+                  </div>
+                  <div class="text-sm font-semibold text-zinc-900 leading-tight truncate max-w-full">${escapeHTML(p.name)}</div>
+                  <div class="text-xs text-zinc-500 mt-0.5 truncate max-w-full">${escapeHTML(sub)}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // --- View: Reminders ---
+      function renderRemindersView() {
+        const people = getFilteredPeople();
+        const all = [];
+        people.forEach((p) => {
+          (p.reminders || []).forEach((r) => all.push({ ...r, personId: p.id, personName: p.name, category: p.category }));
+        });
+        all.sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : a.dueDate.localeCompare(b.dueDate)));
+
+        if (all.length === 0) {
+          return `<div class="text-center py-16 text-sm text-zinc-400">No reminders right now. Tap the mic and say "Remind me tomorrow to call Maya".</div>`;
+        }
+
+        return `
+          <div class="max-w-2xl mx-auto space-y-2.5 fade-in">
+            ${all.map((r) => `
+              <div class="bg-white border border-zinc-200/80 rounded-2xl p-4 flex items-center justify-between gap-3 ${r.done ? 'opacity-55' : ''}">
+                <label class="flex items-start gap-3 cursor-pointer flex-1 min-w-0">
+                  <input type="checkbox" ${r.done ? 'checked' : ''} onchange="window.__toggleReminder('${r.personId}', '${r.id}')" class="mt-1 accent-zinc-900 cursor-pointer" />
+                  <div class="min-w-0">
+                    <div class="text-sm font-medium text-zinc-900 ${r.done ? 'line-through text-zinc-400' : ''}">${escapeHTML(r.text)}</div>
+                    <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                      <button type="button" onclick="window.__openPerson('${r.personId}')" class="font-medium text-zinc-700 hover:underline">${escapeHTML(r.personName)}</button>
+                      <span class="px-2 py-0.5 rounded-full ${r.category === 'business' ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}">${r.category}</span>
+                      <span class="${getDueStatus(r.dueDate) === 'overdue' && !r.done ? 'text-rose-600 font-medium' : 'text-zinc-400'}">${escapeHTML(formatRelativeDue(r.dueDate))}</span>
+                    </div>
+                  </div>
+                </label>
+                <button type="button" onclick="window.__deleteReminder('${r.personId}', '${r.id}')" class="text-xs text-zinc-400 hover:text-rose-600 px-2 py-1">Remove</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      // --- View: Birthdays ---
+      function renderBirthdaysView() {
+        const people = getFilteredPeople()
+          .map((p) => ({ p, info: getBirthdayInfo(p.birthday) }))
+          .filter((x) => x.info !== null)
+          .sort((a, b) => a.info.daysUntil - b.info.daysUntil);
+
+        if (people.length === 0) {
+          return `<div class="text-center py-16 text-sm text-zinc-400">No birthdays saved yet. Tap the mic and say "Maya's birthday is March 14".</div>`;
+        }
+
+        return `
+          <div class="max-w-2xl mx-auto space-y-2.5 fade-in">
+            ${people.map(({ p, info }) => `
+              <button type="button" onclick="window.__openPerson('${p.id}')" class="w-full text-left bg-white border border-zinc-200/80 rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-zinc-300 transition-colors">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-11 rounded-full ${p.category === 'business' ? 'bg-sky-50 text-sky-800' : 'bg-emerald-50 text-emerald-800'} flex items-center justify-center font-semibold text-sm shrink-0">
+                    ${escapeHTML(getInitials(p.name))}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-zinc-900 truncate">${escapeHTML(p.name)}</div>
+                    <div class="text-xs text-zinc-500">${escapeHTML(info.label)}${info.turningAge ? ` · Turning ${info.turningAge}` : ''}</div>
+                  </div>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-semibold tabular-nums ${info.isSoon ? 'bg-amber-100 text-amber-800' : 'bg-zinc-100 text-zinc-600'}">
+                  ${escapeHTML(info.countdownText)}
+                </span>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      // --- Person Detail Modal ---
+      function renderDetailModal() {
+        const modal = document.getElementById('detailModal');
+        const card = document.getElementById('detailCard');
+        const p = state.data.people.find((x) => x.id === state.openPersonId);
+        if (!p) {
+          modal.classList.add('hidden');
+          return;
+        }
+
+        const isBiz = p.category === 'business';
+        const bday = getBirthdayInfo(p.birthday);
+        const notes = p.notes || [];
+        const rems = [...(p.reminders || [])].sort((a, b) => (a.done !== b.done ? (a.done ? 1 : -1) : a.dueDate.localeCompare(b.dueDate)));
+
+        const rawDigits = (p.phone || '').replace(/[^\d+]/g, '');
+        const cleanTel = /^\d{10}$/.test(rawDigits) ? `+1${rawDigits}` : rawDigits;
+        const safeWebsite = p.website ? (/^https?:\/\//i.test(p.website) ? p.website : `https://${p.website}`) : '';
+
+        if (state.isEditingPerson) {
+          card.innerHTML = `
+            <form onsubmit="window.__saveEditPerson(event, '${p.id}')" class="p-5 sm:p-6 space-y-4">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="text-base font-semibold text-zinc-900">Edit Contact</h2>
+                <button type="button" onclick="window.__toggleEditMode(false)" class="p-1.5 rounded-full text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-3.5">
+                ${p.photo ? `
+                  <img src="${p.photo}" alt="${escapeHTML(p.name)}" class="w-14 h-14 rounded-full object-cover border border-zinc-200 shrink-0" />
+                ` : `
+                  <div class="w-14 h-14 rounded-full ${isBiz ? 'bg-sky-50 text-sky-900 border border-sky-200' : 'bg-emerald-50 text-emerald-900 border border-emerald-200'} flex items-center justify-center text-lg font-semibold shrink-0">
+                    ${escapeHTML(getInitials(p.name))}
+                  </div>
+                `}
+                <div class="flex flex-wrap items-center gap-2">
+                  <label class="cursor-pointer px-3 py-1.5 rounded-full bg-zinc-100 text-zinc-800 text-xs font-medium hover:bg-zinc-200 transition-colors">
+                    ${p.photo ? 'Change Photo' : 'Add Photo'}
+                    <input type="file" accept="image/*" onchange="window.__uploadPhoto('${p.id}', this)" class="hidden" />
+                  </label>
+                  ${p.photo ? `<button type="button" onclick="window.__removePhoto('${p.id}')" class="px-2.5 py-1.5 rounded-full text-xs text-rose-600 hover:bg-rose-50">Remove</button>` : ''}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <label class="cursor-pointer">
+                  <input type="radio" name="editCategory" value="personal" class="peer sr-only" ${!isBiz ? 'checked' : ''} />
+                  <div class="py-2 rounded-xl border border-zinc-200 bg-zinc-50 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-900 text-center text-xs font-medium transition-colors">Personal</div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="editCategory" value="business" class="peer sr-only" ${isBiz ? 'checked' : ''} />
+                  <div class="py-2 rounded-xl border border-zinc-200 bg-zinc-50 peer-checked:border-sky-500 peer-checked:bg-sky-50 peer-checked:text-sky-900 text-center text-xs font-medium transition-colors">Business</div>
+                </label>
+              </div>
+
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">Name *</label>
+                <input id="editName_${p.id}" type="text" required value="${escapeHTML(p.name)}" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Role / Relationship</label>
+                  <input id="editRole_${p.id}" type="text" value="${escapeHTML(p.role || '')}" placeholder="e.g., Brother, Designer" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Company / Group</label>
+                  <input id="editOrg_${p.id}" type="text" value="${escapeHTML(p.org || '')}" placeholder="e.g., Stripe, Trail Club" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Phone</label>
+                  <input id="editPhone_${p.id}" type="tel" value="${escapeHTML(p.phone || '')}" placeholder="555-234-5678" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Birthday</label>
+                  <input id="editBirthday_${p.id}" type="date" value="${escapeHTML(p.birthday || '')}" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Email</label>
+                  <input id="editEmail_${p.id}" type="email" value="${escapeHTML(p.email || '')}" placeholder="name@example.com" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                </div>
+                <div>
+                  <label class="block text-xs text-zinc-400 mb-1">Website</label>
+                  <input id="editWebsite_${p.id}" type="text" value="${escapeHTML(p.website || '')}" placeholder="example.com" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs text-zinc-400 mb-1">How we met</label>
+                <input id="editMetAt_${p.id}" type="text" value="${escapeHTML(p.metAt || '')}" placeholder="e.g., Coffee shop" class="w-full px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+              </div>
+
+              <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
+                <button type="button" onclick="window.__toggleEditMode(false)" class="px-4 py-2 rounded-xl bg-zinc-100 text-zinc-700 text-xs font-medium hover:bg-zinc-200">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800">Save Changes</button>
+              </div>
+            </form>
+          `;
+          modal.classList.remove('hidden');
+          return;
+        }
+
+        card.innerHTML = `
+          <div class="p-5 sm:p-6 space-y-5">
+            <!-- Top Row (Locked in view mode) -->
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                <label class="relative cursor-pointer shrink-0 group" title="Tap to add or change photo">
+                  ${p.photo ? `
+                    <img src="${p.photo}" alt="${escapeHTML(p.name)}" class="w-14 h-14 rounded-full object-cover border ${isBiz ? 'border-sky-200' : 'border-emerald-200'}" />
+                  ` : `
+                    <div class="w-14 h-14 rounded-full ${isBiz ? 'bg-sky-50 text-sky-900 border border-sky-200' : 'bg-emerald-50 text-emerald-900 border border-emerald-200'} flex items-center justify-center text-lg font-semibold">
+                      ${escapeHTML(getInitials(p.name))}
+                    </div>
+                  `}
+                  <span class="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-white border border-zinc-200 text-zinc-600 text-[10px] flex items-center justify-center shadow-xs">📷</span>
+                  <input type="file" accept="image/*" onchange="window.__uploadPhoto('${p.id}', this)" class="hidden" />
+                </label>
+                <div class="min-w-0 flex-1">
+                  <h2 class="text-lg font-semibold text-zinc-900 truncate">${escapeHTML(p.name)}</h2>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-medium ${isBiz ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">
+                      ${isBiz ? 'Business' : 'Personal'}
+                    </span>
+                    ${(p.role || p.org) ? `<span class="text-xs text-zinc-500">${escapeHTML([p.role, p.org].filter(Boolean).join(' · '))}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="window.__toggleFavorite('${p.id}')" title="${p.favorite ? 'Remove from Favorites' : 'Add to Favorites'}" class="px-2.5 py-1.5 rounded-full text-xs font-medium ${p.favorite ? 'bg-amber-100 text-amber-700' : 'bg-zinc-100 text-zinc-500 hover:text-zinc-800'}">
+                  ${p.favorite ? '★' : '☆'}
+                </button>
+                <button type="button" onclick="window.__toggleEditMode(true)" class="px-2.5 py-1.5 rounded-full text-xs font-medium bg-zinc-100 text-zinc-700 hover:bg-zinc-200">
+                  Edit
+                </button>
+                <button type="button" onclick="window.__closePerson()" class="p-1.5 rounded-full text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Locked Core Info with Hot Links -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div class="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 min-w-0">
+                <div class="text-zinc-400 mb-0.5">Phone</div>
+                ${p.phone ? `
+                  <button type="button" onclick="document.getElementById('phoneActions_${p.id}').classList.toggle('hidden')" class="font-medium text-sky-600 hover:underline tabular-nums text-left">
+                    ${escapeHTML(p.phone)}
+                  </button>
+                  <div id="phoneActions_${p.id}" class="hidden flex flex-wrap items-center gap-2 mt-2">
+                    <a href="tel:${escapeHTML(cleanTel)}" target="_top" class="px-3 py-1 rounded-full bg-emerald-600 text-white font-medium hover:bg-emerald-700">Call</a>
+                    <a href="sms:${escapeHTML(cleanTel)}" target="_top" class="px-3 py-1 rounded-full bg-sky-600 text-white font-medium hover:bg-sky-700">Message</a>
+                    <button type="button" onclick="window.__copyText('${escapeHTML(p.phone)}', 'Phone copied')" class="px-2.5 py-1 rounded-full bg-zinc-200 text-zinc-700 font-medium hover:bg-zinc-300">Copy</button>
+                  </div>
+                ` : `<div class="font-medium text-zinc-400">Not added</div>`}
+              </div>
+
+              <div class="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 min-w-0">
+                <div class="text-zinc-400 mb-0.5">Birthday</div>
+                <div class="font-medium text-zinc-800 truncate">
+                  ${bday ? `${escapeHTML(bday.label)} (${escapeHTML(bday.countdownText)})` : '<span class="text-zinc-400">Not set</span>'}
+                </div>
+              </div>
+
+              ${p.email ? `
+                <div class="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 min-w-0">
+                  <div class="text-zinc-400 mb-0.5">Email</div>
+                  <a href="mailto:${escapeHTML(p.email)}" target="_top" class="font-medium text-sky-600 hover:underline truncate block">
+                    ${escapeHTML(p.email)}
+                  </a>
+                </div>
+              ` : ''}
+
+              ${safeWebsite ? `
+                <div class="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 min-w-0">
+                  <div class="text-zinc-400 mb-0.5">Website</div>
+                  <a href="${escapeHTML(safeWebsite)}" target="_blank" rel="noopener noreferrer" class="font-medium text-sky-600 hover:underline truncate block">
+                    ${escapeHTML(p.website)}
+                  </a>
+                </div>
+              ` : ''}
+
+              <div class="p-3 rounded-2xl bg-zinc-50 border border-zinc-100 min-w-0 ${(!p.email && !safeWebsite) ? 'sm:col-span-2' : ''}">
+                <div class="text-zinc-400 mb-0.5">How we met</div>
+                <div class="font-medium text-zinc-800 truncate">${p.metAt ? escapeHTML(p.metAt) : '<span class="text-zinc-400">Not added</span>'}</div>
+              </div>
+            </div>
+
+            <!-- Reminders -->
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Reminders</h3>
+              <form onsubmit="window.__addReminder(event, '${p.id}')" class="flex flex-wrap sm:flex-nowrap gap-2 mb-2.5">
+                <input id="remText_${p.id}" type="text" required placeholder="Add a reminder..." class="flex-1 min-w-[140px] px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                <div class="flex items-center gap-2 shrink-0">
+                  <input id="remDate_${p.id}" type="date" required value="${addDaysISO(todayISO(), 3)}" class="px-2.5 py-2 text-xs rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none" />
+                  <button type="submit" class="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 shrink-0">Add</button>
+                </div>
+              </form>
+              <div class="space-y-1.5">
+                ${rems.map((r) => `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-50 ${r.done ? 'opacity-55' : ''}">
+                    <label class="flex items-center gap-2.5 cursor-pointer flex-1 min-w-0">
+                      <input type="checkbox" ${r.done ? 'checked' : ''} onchange="window.__toggleReminder('${p.id}', '${r.id}')" class="accent-zinc-900 shrink-0" />
+                      <span class="text-sm truncate ${r.done ? 'line-through text-zinc-400' : 'text-zinc-800'}">${escapeHTML(r.text)}</span>
+                    </label>
+                    <span class="text-xs text-zinc-400 shrink-0">${escapeHTML(formatRelativeDue(r.dueDate))}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Notes -->
+            <div>
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Notes</h3>
+              <form onsubmit="window.__addNote(event, '${p.id}')" class="flex gap-2 mb-2.5">
+                <input id="noteInput_${p.id}" type="text" required placeholder="Add a quick note..." class="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl bg-zinc-50 border border-zinc-200 focus:outline-none focus:border-zinc-400" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 shrink-0">Save</button>
+              </form>
+              <div class="space-y-2">
+                ${notes.length === 0 ? `<p class="text-xs text-zinc-400">No notes yet.</p>` : notes.map((n) => `
+                  <div class="p-3 rounded-xl bg-zinc-50 border border-zinc-100 flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <p class="text-sm text-zinc-800 leading-relaxed break-words">${escapeHTML(n.text)}</p>
+                      <span class="text-[11px] text-zinc-400 mt-1 block">${escapeHTML(formatShortDate(n.createdAt))}</span>
+                    </div>
+                    <button type="button" onclick="window.__deleteNote('${p.id}', '${n.id}')" class="text-xs text-zinc-400 hover:text-rose-600 shrink-0">Delete</button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Footer Delete -->
+            <div class="pt-3 border-t border-zinc-100 flex justify-end">
+              <button type="button" onclick="window.__deletePerson('${p.id}')" class="text-xs text-rose-600 hover:underline">Delete person</button>
+            </div>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+      }
+
+      function render() {
+        updateControls();
+        const main = document.getElementById('mainContent');
+        if (state.view === 'bubbles') main.innerHTML = renderBubblesView();
+        else if (state.view === 'reminders') main.innerHTML = renderRemindersView();
+        else main.innerHTML = renderBirthdaysView();
+        if (state.openPersonId) renderDetailModal();
+      }
+
+      // --- Global Handlers ---
+      window.__openPerson = function (id) {
+        state.openPersonId = id;
+        state.isEditingPerson = false;
+        renderDetailModal();
+      };
+
+      window.__closePerson = function () {
+        state.openPersonId = null;
+        state.isEditingPerson = false;
+        document.getElementById('detailModal').classList.add('hidden');
+      };
+
+      window.__toggleEditMode = function (editing) {
+        state.isEditingPerson = editing;
+        renderDetailModal();
+      };
+
+      window.__saveEditPerson = function (e, id) {
+        e.preventDefault();
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        const name = document.getElementById(`editName_${id}`).value.trim();
+        if (!name) return;
+        p.name = name;
+        p.category = document.querySelector('input[name="editCategory"]:checked').value;
+        p.role = document.getElementById(`editRole_${id}`).value.trim();
+        p.org = document.getElementById(`editOrg_${id}`).value.trim();
+        p.phone = document.getElementById(`editPhone_${id}`).value.trim();
+        p.email = document.getElementById(`editEmail_${id}`).value.trim();
+        p.website = document.getElementById(`editWebsite_${id}`).value.trim();
+        p.birthday = document.getElementById(`editBirthday_${id}`).value;
+        p.metAt = document.getElementById(`editMetAt_${id}`).value.trim();
+        state.isEditingPerson = false;
+        saveData();
+        showToast(`Updated ${p.name}`);
+        render();
+      };
+
+      window.__copyText = function (text, msg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(msg || 'Copied'));
+        } else {
+          showToast(text);
+        }
+      };
+
+      window.__toggleFavorite = function (id) {
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        p.favorite = !p.favorite;
+        saveData();
+        showToast(p.favorite ? `Starred ${p.name}` : `Removed ${p.name} from Favorites`);
+        render();
+      };
+
+      let cropState = null;
+
+      function drawCropPreview() {
+        if (!cropState) return;
+        const canvas = document.getElementById('cropCanvas');
+        const ctx = canvas.getContext('2d');
+        const { img, zoom, offsetX, offsetY } = cropState;
+        const size = 256;
+        ctx.clearRect(0, 0, size, size);
+        const baseScale = Math.max(size / img.width, size / img.height);
+        const scale = baseScale * zoom;
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        const maxOffX = Math.max(0, (drawW - size) / 2);
+        const maxOffY = Math.max(0, (drawH - size) / 2);
+        cropState.offsetX = Math.max(-maxOffX, Math.min(maxOffX, offsetX));
+        cropState.offsetY = Math.max(-maxOffY, Math.min(maxOffY, offsetY));
+        const x = (size - drawW) / 2 + cropState.offsetX;
+        const y = (size - drawH) / 2 + cropState.offsetY;
+        ctx.drawImage(img, x, y, drawW, drawH);
+      }
+
+      window.__uploadPhoto = function (id, input) {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            cropState = { personId: id, img, zoom: 1.2, offsetX: 0, offsetY: 0, dragging: false, lastX: 0, lastY: 0 };
+            document.getElementById('cropZoomSlider').value = '1.2';
+            document.getElementById('cropZoomLabel').textContent = '1.2x';
+            drawCropPreview();
+            document.getElementById('photoCropModal').classList.remove('hidden');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        input.value = '';
+      };
+
+      (function initCropper() {
+        const modal = document.getElementById('photoCropModal');
+        const viewport = document.getElementById('cropViewport');
+        const slider = document.getElementById('cropZoomSlider');
+        const label = document.getElementById('cropZoomLabel');
+
+        slider.addEventListener('input', () => {
+          if (!cropState) return;
+          cropState.zoom = parseFloat(slider.value);
+          label.textContent = cropState.zoom.toFixed(1) + 'x';
+          drawCropPreview();
+        });
+
+        function startDrag(x, y) {
+          if (!cropState) return;
+          cropState.dragging = true;
+          cropState.lastX = x;
+          cropState.lastY = y;
+        }
+        function moveDrag(x, y) {
+          if (!cropState || !cropState.dragging) return;
+          cropState.offsetX += (x - cropState.lastX);
+          cropState.offsetY += (y - cropState.lastY);
+          cropState.lastX = x;
+          cropState.lastY = y;
+          drawCropPreview();
+        }
+        function endDrag() {
+          if (cropState) cropState.dragging = false;
+        }
+
+        viewport.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endDrag);
+
+        viewport.addEventListener('touchstart', (e) => {
+          if (e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        viewport.addEventListener('touchmove', (e) => {
+          if (e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        viewport.addEventListener('touchend', endDrag);
+
+        function closeCrop() {
+          cropState = null;
+          modal.classList.add('hidden');
+        }
+        document.getElementById('cancelCropBtn').addEventListener('click', closeCrop);
+        document.getElementById('cancelCropBtn2').addEventListener('click', closeCrop);
+
+        document.getElementById('saveCropBtn').addEventListener('click', () => {
+          if (!cropState) return;
+          const p = state.data.people.find((x) => x.id === cropState.personId);
+          if (p) {
+            p.photo = document.getElementById('cropCanvas').toDataURL('image/jpeg', 0.85);
+            saveData();
+            showToast('Photo saved');
+            render();
+          }
+          closeCrop();
+        });
+      })();
+
+      window.__removePhoto = function (id) {
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        delete p.photo;
+        saveData();
+        showToast('Photo removed');
+        render();
+      };
+
+      window.__loadSamples = function () {
+        state.data = createSampleData();
+        state.space = 'all';
+        state.favoritesOnly = false;
+        saveData();
+        showToast('Sample people loaded');
+        render();
+      };
+
+      window.__toggleCategory = function (id) {
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        p.category = p.category === 'business' ? 'personal' : 'business';
+        saveData();
+        render();
+      };
+
+      window.__updateBirthday = function (id, val) {
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        p.birthday = val;
+        saveData();
+        showToast('Birthday updated');
+        render();
+      };
+
+      window.__updatePhone = function (id, val) {
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        p.phone = val.trim();
+        saveData();
+        showToast('Phone updated');
+      };
+
+      window.__updateName = function (id, val) {
+        const p = state.data.people.find((x) => x.id === id);
+        const trimmed = val.trim();
+        if (!p || !trimmed) return;
+        p.name = trimmed;
+        saveData();
+        showToast('Name updated');
+        render();
+      };
+
+      window.__deletePerson = function (id) {
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        state.data.people = state.data.people.filter((x) => x.id !== id);
+        state.openPersonId = null;
+        document.getElementById('detailModal').classList.add('hidden');
+        saveData();
+        showToast(`Removed ${p.name}`);
+        render();
+      };
+
+      window.__addNote = function (e, id) {
+        e.preventDefault();
+        const input = document.getElementById(`noteInput_${id}`);
+        const text = input.value.trim();
+        if (!text) return;
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        p.notes = p.notes || [];
+        p.notes.unshift({ id: uid(), text, createdAt: todayISO() });
+        saveData();
+        render();
+      };
+
+      window.__deleteNote = function (personId, noteId) {
+        const p = state.data.people.find((x) => x.id === personId);
+        if (!p) return;
+        p.notes = (p.notes || []).filter((n) => n.id !== noteId);
+        saveData();
+        render();
+      };
+
+      window.__addReminder = function (e, id) {
+        e.preventDefault();
+        const text = document.getElementById(`remText_${id}`).value.trim();
+        const dueDate = document.getElementById(`remDate_${id}`).value;
+        if (!text || !dueDate) return;
+        const p = state.data.people.find((x) => x.id === id);
+        if (!p) return;
+        p.reminders = p.reminders || [];
+        p.reminders.push({ id: uid(), text, dueDate, done: false });
+        saveData();
+        render();
+      };
+
+      window.__toggleReminder = function (personId, remId) {
+        const p = state.data.people.find((x) => x.id === personId);
+        const r = p?.reminders?.find((x) => x.id === remId);
+        if (!r) return;
+        r.done = !r.done;
+        saveData();
+        render();
+      };
+
+      window.__deleteReminder = function (personId, remId) {
+        const p = state.data.people.find((x) => x.id === personId);
+        if (!p) return;
+        p.reminders = (p.reminders || []).filter((x) => x.id !== remId);
+        saveData();
+        render();
+      };
+
+      // --- Voice & Talk Input ---
+      const talkInput = document.getElementById('talkInput');
+      const parseTextBtn = document.getElementById('parseTextBtn');
+      const micBtn = document.getElementById('micBtn');
+      let recognition = null;
+      let isListening = false;
+
+      talkInput.addEventListener('input', () => {
+        if (talkInput.value.trim().length > 2) parseTextBtn.classList.remove('hidden');
+        else parseTextBtn.classList.add('hidden');
+      });
+
+      talkInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && talkInput.value.trim()) {
+          e.preventDefault();
+          showVoicePreview(parseSpokenText(talkInput.value));
+        }
+      });
+
+      parseTextBtn.addEventListener('click', () => {
+        if (talkInput.value.trim()) {
+          showVoicePreview(parseSpokenText(talkInput.value));
+        }
+      });
+
+      micBtn.addEventListener('click', () => {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          showToast('Voice mic not supported here — type or use keyboard dictation');
+          talkInput.focus();
+          return;
+        }
+
+        if (isListening && recognition) {
+          recognition.stop();
+          return;
+        }
+
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = true;
+        recognition.continuous = false;
+
+        recognition.onstart = () => {
+          isListening = true;
+          micBtn.classList.add('mic-listening', 'bg-rose-600');
+          micBtn.classList.remove('bg-zinc-900');
+          talkInput.placeholder = 'Listening... speak naturally';
+        };
+
+        recognition.onresult = (event) => {
+          const transcript = Array.from(event.results).map((r) => r[0].transcript).join('');
+          talkInput.value = transcript;
+          parseTextBtn.classList.remove('hidden');
+          if (event.results[0].isFinal) {
+            showVoicePreview(parseSpokenText(transcript));
+          }
+        };
+
+        recognition.onerror = () => {
+          showToast('Mic unavailable — you can type or use keyboard dictation');
+        };
+
+        recognition.onend = () => {
+          isListening = false;
+          micBtn.classList.remove('mic-listening', 'bg-rose-600');
+          micBtn.classList.add('bg-zinc-900');
+          talkInput.placeholder = 'Tap mic & say: "Met Alex at coffee, works at Stripe, birthday May 12"';
+        };
+
+        try {
+          recognition.start();
+        } catch (err) {
+          showToast('Could not start mic');
+        }
+      });
+
+      document.getElementById('confirmVoiceSave').addEventListener('click', applyVoiceAction);
+      document.getElementById('cancelVoicePreview').addEventListener('click', () => {
+        state.pendingVoiceAction = null;
+        document.getElementById('voicePreview').classList.add('hidden');
+      });
+
+      // --- Navigation Events ---
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        state.search = e.target.value;
+        render();
+      });
+
+      document.querySelectorAll('.space-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.space = btn.dataset.space;
+          render();
+        });
+      });
+
+      document.getElementById('favFilterBtn').addEventListener('click', () => {
+        state.favoritesOnly = !state.favoritesOnly;
+        render();
+      });
+
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.view = btn.dataset.view;
+          render();
+        });
+      });
+
+      // --- Google Sheets Export ---
+      const EXPORT_HEADERS = ['First Name', 'Last Name', 'Life Area', 'Favorite', 'Role', 'Company / Group', 'Phone', 'Email', 'Website', 'Birthday', 'How We Met', 'Open Reminders', 'Notes'];
+
+      function splitName(fullName) {
+        const parts = String(fullName || '').trim().split(/\s+/);
+        if (parts.length <= 1) return [parts[0] || '', ''];
+        const last = parts.pop();
+        return [parts.join(' '), last];
+      }
+
+      function sheetLink(url, label) {
+        const safeUrl = String(url || '').replace(/"/g, '""');
+        const safeLabel = String(label || '').replace(/"/g, '""');
+        return `=HYPERLINK("${safeUrl}","${safeLabel}")`;
+      }
+
+      function buildExportRows() {
+        const people = getFilteredPeople();
+        return people.map((p) => {
+          const [firstName, lastName] = splitName(p.name);
+          const phoneCell = p.phone || '';
+          const emailCell = p.email ? sheetLink(`mailto:${p.email}`, p.email) : '';
+          const safeWeb = p.website ? (/^https?:\/\//i.test(p.website) ? p.website : `https://${p.website}`) : '';
+          const webCell = p.website ? sheetLink(safeWeb, p.website) : '';
+
+          const openRems = (p.reminders || [])
+            .filter((r) => !r.done)
+            .map((r) => `${r.text} (${r.dueDate})`)
+            .join('; ');
+          const notesText = (p.notes || [])
+            .map((n) => `[${n.createdAt}] ${n.text}`)
+            .join(' | ');
+          return [
+            firstName,
+            lastName,
+            p.category === 'business' ? 'Business' : 'Personal',
+            p.favorite ? 'Yes' : 'No',
+            p.role || '',
+            p.org || '',
+            phoneCell,
+            emailCell,
+            webCell,
+            p.birthday || '',
+            p.metAt || '',
+            openRems,
+            notesText
+          ];
+        });
+      }
+
+      function toCSV(rows) {
+        const escapeCell = (val) => {
+          const s = String(val || '').replace(/"/g, '""');
+          return /[",\n\r]/.test(s) ? `"${s}"` : s;
+        };
+        return [EXPORT_HEADERS, ...rows].map((r) => r.map(escapeCell).join(',')).join('\r\n');
+      }
+
+      function toTSV(rows) {
+        const cleanCell = (val) => String(val || '').replace(/[\t\r\n]+/g, ' ');
+        return [EXPORT_HEADERS, ...rows].map((r) => r.map(cleanCell).join('\t')).join('\n');
+      }
+
+      const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1_QfPEEOcJI8hKI933mnRcLAMTHKidXocpI_OPgLjqAc/edit';
+      const WEBHOOK_KEY = 'kinfolk_sheets_webhook_v1';
+      const sheetsModal = document.getElementById('sheetsModal');
+      const webhookInput = document.getElementById('sheetsWebhookInput');
+
+      try {
+        webhookInput.value = localStorage.getItem(WEBHOOK_KEY) || '';
+      } catch (e) {}
+
+      webhookInput.addEventListener('input', () => {
+        try {
+          localStorage.setItem(WEBHOOK_KEY, webhookInput.value.trim());
+        } catch (e) {}
+      });
+
+      window.__openSheetsModal = function () {
+        const count = getFilteredPeople().length;
+        document.getElementById('sheetsExportSummary').textContent = `Ready to export ${count} contact${count === 1 ? '' : 's'} with all details`;
+        sheetsModal.classList.remove('hidden');
+      };
+
+      document.getElementById('exportSheetsBtn').addEventListener('click', window.__openSheetsModal);
+
+      document.getElementById('closeSheetsModal').addEventListener('click', () => {
+        sheetsModal.classList.add('hidden');
+      });
+
+      sheetsModal.addEventListener('click', (e) => {
+        if (e.target === sheetsModal) sheetsModal.classList.add('hidden');
+      });
+
+      document.getElementById('copyScriptBtn').addEventListener('click', () => {
+        const code = document.getElementById('appsScriptCode').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast('Apps Script copied'));
+        }
+      });
+
+      document.getElementById('directSyncSheetsBtn').addEventListener('click', async () => {
+        const url = webhookInput.value.trim();
+        if (!url) {
+          showToast('Paste your Apps Script Web App URL first');
+          webhookInput.focus();
+          return;
+        }
+        const rows = buildExportRows();
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ headers: EXPORT_HEADERS, rows })
+          });
+          showToast(`Synced ${rows.length} contacts! Tap Open Sheet ↗`);
+        } catch (err) {
+          showToast('Could not reach Web App URL');
+        }
+      });
+
+      document.getElementById('copyOpenSheetsBtn').addEventListener('click', () => {
+        const rows = buildExportRows();
+        const tsv = toTSV(rows);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(tsv).then(() => {
+            showToast('Copied! Paste into Google Sheets');
+          }).catch(() => {});
+        }
+        sheetsModal.classList.add('hidden');
+      });
+
+      document.getElementById('downloadCsvBtn').addEventListener('click', () => {
+        const rows = buildExportRows();
+        const csv = toCSV(rows);
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kinfolk-contacts-${todayISO()}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        sheetsModal.classList.add('hidden');
+        showToast(`Downloaded ${rows.length} contacts (.csv)`);
+      });
+
+      document.getElementById('detailModal').addEventListener('click', (e) => {
+        if (e.target.id === 'detailModal') window.__closePerson();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          window.__closePerson();
+          sheetsModal.classList.add('hidden');
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
